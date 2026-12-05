@@ -50,6 +50,20 @@ class Events(RequestHandler):
         self.settings["finish_events"].set()
 
 
+class CloseDelimitedEvents(RequestHandler):
+    async def get(self):
+        stream = self.detach()
+        try:
+            await stream.write(
+                b"HTTP/1.0 200 OK\r\nContent-Type: text/event-stream\r\n"
+                b"Connection: close, x-upstream-only\r\nX-Upstream-Only: hidden\r\n\r\n"
+                b"data: resume\n\n")
+            await self.settings["finish_events"].wait()
+            await stream.write(b"data: second\n\n")
+        finally:
+            stream.close()
+
+
 class EchoSocket(WebSocketHandler):
     def select_subprotocol(self, subprotocols):
         return "echo" if "echo" in subprotocols else None
@@ -75,6 +89,7 @@ class ProxyTests(AsyncHTTPTestCase):
             (r"/upstream", Upstream),
             (r"/redirect", Redirect),
             (r"/events", Events),
+            (r"/close-delimited-events", CloseDelimitedEvents),
             (r"/socket", EchoSocket),
         ], finish_events=self.finish_events, events_disconnected=self.events_disconnected,
             socket_closed=self.socket_closed)
@@ -125,6 +140,13 @@ class ProxyTests(AsyncHTTPTestCase):
 
     @gen_test
     async def test_sse_flushes_before_upstream_finishes(self):
+        await self._assert_sse_streams("/children/child/events")
+
+    @gen_test
+    async def test_close_delimited_sse_flushes_before_upstream_finishes(self):
+        await self._assert_sse_streams("/children/child/close-delimited-events")
+
+    async def _assert_sse_streams(self, path):
         received = locks.Event()
         chunks = []
 
@@ -133,7 +155,7 @@ class ProxyTests(AsyncHTTPTestCase):
             if b"data: resume\n\n" in b"".join(chunks):
                 received.set()
 
-        request = HTTPRequest(self.get_url("/children/child/events"),
+        request = HTTPRequest(self.get_url(path),
                               headers={"Last-Event-ID": "resume"}, streaming_callback=on_chunk)
         response_future = self.http_client.fetch(request)
         try:
