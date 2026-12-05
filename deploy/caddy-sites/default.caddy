@@ -1,0 +1,5 @@
+# 占位站点：保证 Caddy 启动时至少有一个站点块。
+# 真实站点由 deploy/cluster.sh 写入 deploy/caddy-sites/@<host>.caddy。
+http://pycluster.invalid {
+    respond "Not Found" 404
+}

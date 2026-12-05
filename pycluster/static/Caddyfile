@@ -1,0 +1,20 @@
+{
+    admin 127.0.0.1:2019
+}
+
+
+https://example.com {
+
+    # 根路径跳转到 default 集群的 admin 服务页面
+    redir / /default/admin/ 302
+
+    # 动态注入的 /<cluster>/<id>/* 插在这里之前
+
+    # 未匹配的路径反代到特定端口服务
+    # reverse_proxy 127.0.0.1:10000
+
+    # 未匹配的路径一律 404
+    handle {
+        respond "Not Found" 404
+    }
+}

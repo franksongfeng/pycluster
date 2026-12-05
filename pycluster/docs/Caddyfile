@@ -1,0 +1,42 @@
+{
+    admin 127.0.0.1:2019
+    # 可选：关闭 80→443 自动重定向，只保留 443 server
+    # auto_https disable_redirects
+}
+
+
+https://example.com {
+
+    # 1. 证书
+
+    # 1.0 不加 tls 命令，使用自申请的公网免费证书
+
+    # 1.1 如果 example.com 没有公网证书，用内部 CA 认证
+    # tls internal
+
+    # 1.2 如果 example.com 有公网证书，使用 tls 指定 SSL/TLS 证书文件和私钥文件
+    # tls <cert_file> <key_file>
+
+    # 2. 路由
+
+    # 2.1 手动配置首页跳转示例
+    # redir / /default/admin/ 302
+
+    # 2.2 手动配置静态路由示例
+    # handle_path /<cluster>/<id>/* {
+    #     reverse_proxy 127.0.0.1:<port>
+    # }
+
+    # 2.3 pycluster 注册的 /<cluster>/<id>/* 路由会自动补齐尾斜杠
+
+
+    # 3. 兜底处理
+    # 3.1 将未匹配的请求代理到请求的端口
+    # reverse_proxy * 127.0.0.1:<port>
+    
+    # 3.2 不处理
+    # 未匹配的路径一律 404
+    handle {
+        respond "Not Found" 404
+    }
+}
