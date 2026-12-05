@@ -75,6 +75,8 @@ flowchart TD
 - 箭头表示上级启动和停止下级服务。业务插件通常位于叶节点。
 - 启用 Caddy 后，同一域名可容纳多个集群，路由 ID 为 `<cluster>-<id>`，服务入口为 `https://<host>/<cluster>/<id>/`。
 
+父服务通过 `/children/<服务 ID>/<路径>` 向已登记的子服务转发普通 HTTP、SSE 和 WebSocket。省略路径时转发到子服务的根路径。SSE 数据随上游输出转发，WebSocket 在握手后双向转发消息。父服务根据子服务的证书配置选择上游协议。
+
 ### Store
 
 每个服务实例在集群共享的 SQLite 数据库中使用独立的状态表 `t_<服务 ID>`。服务启动时先调用 `set_store_table(service_id)` 指定表名，再调用 `open_database(conn, plugin_module=...)` 初始化数据库并注册插件的 ORM 模型。

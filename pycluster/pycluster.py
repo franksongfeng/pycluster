@@ -9,6 +9,7 @@
 import time
 import os
 import sys
+import asyncio
 import subprocess
 import tokenize
 import json
@@ -30,13 +31,15 @@ import unittest
 import shutil
 import io
 import tempfile
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 import ipaddress
 from asyncio import CancelledError
 from typing import Type
 
 
 # Third Libraries
+import aiohttp
+from yarl import URL
 import tornado.ioloop
 import tornado.iostream
 import tornado.gen
@@ -49,6 +52,7 @@ import tornado.httpserver
 import tornado.httpclient
 import tornado.httputil
 import tornado.tcpclient
+import tornado.websocket
 import pywebio.platform.tornado
 
 # Self Libraries
@@ -477,55 +481,197 @@ class UiHandler:
         return decorator
 
 
-# ProxyHandler 可注册为 (r"/default/([^/]+)/?(.*)", ProxyHandler)，按需替换集群前缀。
-# 注意： ProxyHandler 只能处理普通 HTTP 请求, 不适合 SSE /WebSocket 类长连接端点, 
-# 此类长连接页面要么直接访问，要么让真正的反向代理（Caddy/Nginx）做透明转发。
-
-class ProxyHandler(tornado.web.RequestHandler):
+class ProxyHandler(tornado.websocket.WebSocketHandler):
     SUPPORTED_METHODS = ("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS")
+    _HOP_HEADERS = frozenset({
+        "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
+        "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade",
+    })
+
+    def initialize(self):
+        self._proxy_task = None
+        self._downstream_closed = False
+        self._upstream_socket = None
+        self._socket_reader = None
+
+    @classmethod
+    def _end_to_end_headers(cls, headers, exclude=()):
+        if isinstance(headers, tornado.httputil.HTTPHeaders):
+            pairs = list(headers.get_all())
+        else:
+            pairs = list(headers.items())
+        connection_headers = {
+            token.strip().lower() for name, value in pairs if name.lower() == "connection"
+            for token in value.split(",")
+        }
+        skip = cls._HOP_HEADERS.union(connection_headers, exclude)
+        return [(name, value) for name, value in pairs if name.lower() not in skip]
+
+    @staticmethod
+    async def _reject_upstream_redirect(session, context, params):
+        raise aiohttp.ClientConnectionError("Upstream WebSocket redirect refused")
 
     async def _proxy(self, method):
-        gInstance = Worker.getInstance()
-        gInstance.iLog(f"ProxyHandler._proxy BEG {method} {self.path_args} use_caddy={gInstance.use_caddy()}")
-        srv_id = self.path_args[0]
-        rest = self.path_args[1] or ""
-        _, value = await gInstance._get_child_record(srv_id)
-        if not is_config_data(value):
-            self.set_status(404)
-            self.write("Not Found Config of {srv_id}")
-            return
-        scheme = self.request.protocol
-        upstream = "{}://127.0.0.1:{}/{}".format(scheme, value.get("port"), rest)
-        if self.request.query:
-            upstream += "?" + self.request.query
-        headers = {k: v for k, v in self.request.headers.items()
-                   if k.lower() not in ("host", "content-length")}
-        headers["X-Forwarded-For"] = self.request.remote_ip
-        headers["X-Forwarded-Proto"] = self.request.protocol
-        headers["X-Forwarded-Host"] = self.request.host
+        worker = Worker.getInstance()
+        srv_id, rest = self.path_args
+        self._proxy_task = asyncio.current_task()
         try:
-            resp = await tornado.httpclient.AsyncHTTPClient().fetch(
-                upstream, method=method, headers=headers,
-                body=(self.request.body if method in ("POST", "PUT", "PATCH")
-                      else self.request.body or None),
-                follow_redirects=False, raise_error=False,
-                validate_cert=False, request_timeout=60)
-        except Exception as e:
-            gInstance.eLog("proxy {} {} failed: {}".format(method, srv_id, e))
-            self.set_status(502)
-            self.write("Bad Gateway")
+            _, value = await worker._get_child_record(srv_id)
+            if not is_config_data(value):
+                self.set_status(404)
+                self.write(f"Not Found Config of {srv_id}")
+                return
+            if not is_valid_port(value.get("port")):
+                raise tornado.web.HTTPError(502)
+
+            # 与 Worker 的监听条件一致。Caddy 终止 TLS 时，子服务仍使用 HTTP。
+            scheme = "https" if value["ssl"] and value["certfile"] and value["keyfile"] else "http"
+            path = quote(rest or "", safe="/:@!$&'()*+,;=-._~")
+            target = f"{scheme}://127.0.0.1:{int(value['port'])}/{path}"
+            if self.request.query:
+                target += "?" + self.request.query
+            upstream = URL(target, encoded=True)
+            headers = self._end_to_end_headers(self.request.headers, {
+                "host", "content-length", "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host",
+                "accept-encoding",
+            })
+            headers.extend([
+                ("X-Forwarded-For", self.request.remote_ip),
+                ("X-Forwarded-Proto", self.request.protocol),
+                ("X-Forwarded-Host", self.request.host),
+                ("Accept-Encoding", "identity"),
+            ])
+            trace = aiohttp.TraceConfig()
+            trace.on_request_redirect.append(self._reject_upstream_redirect)
+            async with aiohttp.ClientSession(
+                timeout=aiohttp.ClientTimeout(total=None, sock_connect=15),
+                auto_decompress=False,
+                cookie_jar=aiohttp.DummyCookieJar(),
+                skip_auto_headers={"User-Agent", "Content-Type"},
+                trace_configs=[trace],
+            ) as session:
+                if method == "GET" and self.request.headers.get("Upgrade", "").lower() == "websocket":
+                    await self._forward_websocket(session, upstream, headers, srv_id, rest)
+                else:
+                    await self._forward_http(session, upstream, method, headers)
+        except CancelledError:
+            if not self._downstream_closed:
+                raise
+        except tornado.iostream.StreamClosedError:
+            self._auto_finish = False
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as exc:
+            worker.eLog(f"proxy {method} {srv_id} failed: {exc}")
+            if self.ws_connection is not None:
+                self.close(1011, "Upstream connection closed")
+            elif self._headers_written:
+                self._auto_finish = False
+                self.request.connection.close()
+            else:
+                self.set_status(502)
+                self.write("Bad Gateway")
+        finally:
+            self._proxy_task = None
+
+    async def _forward_http(self, session, upstream, method, headers):
+        body = self.request.body
+        if not body and method not in ("POST", "PUT", "PATCH"):
+            body = None
+        response = await asyncio.wait_for(
+            session.request(method, upstream, headers=headers, data=body,
+                            allow_redirects=False, ssl=False),
+            timeout=60,
+        )
+        async with response:
+            self.set_status(response.status, response.reason)
+            exclude = () if method == "HEAD" else {"content-length"}
+            response_headers = self._end_to_end_headers(response.headers, exclude)
+            for name in {name.lower() for name, _ in response_headers}:
+                self.clear_header(name)
+            for name, value in response_headers:
+                self.add_header(name, value)
+            if response.content_type.lower() == "text/event-stream":
+                await self.flush()
+                await self._stream_http_body(response)
+            else:
+                await asyncio.wait_for(self._stream_http_body(response), timeout=60)
+
+    async def _stream_http_body(self, response):
+        async for chunk in response.content.iter_chunked(64 * 1024):
+            self.write(chunk)
+            await self.flush()
+
+    async def _forward_websocket(self, session, upstream, headers, srv_id, rest):
+        request_headers = self.request.headers
+        connection = request_headers.get("Connection", "").lower().split(",")
+        origin = request_headers.get("Origin", request_headers.get("Sec-WebSocket-Origin"))
+        if origin is not None and not self.check_origin(origin):
+            raise tornado.web.HTTPError(403)
+        if "upgrade" not in {value.strip() for value in connection} or self.get_websocket_protocol() is None:
+            await super().get(srv_id, rest)
             return
-        self.set_status(resp.code)
-        for k, v in resp.headers.items():
-            if k.lower() in ("content-length", "transfer-encoding", "connection", "set-cookie"):
-                continue
-            self.set_header(k, v)
-        for cookie in resp.headers.get_list("Set-Cookie"):
-            self.add_header("Set-Cookie", cookie)
-        if resp.body:
-            self.write(resp.body)
-        self.finish()
-        gInstance.iLog("ProxyHandler._proxy END")
+        if not request_headers.get("Sec-WebSocket-Key"):
+            raise tornado.web.HTTPError(400)
+
+        headers = [(name, value) for name, value in headers
+                   if not name.lower().startswith("sec-websocket-")]
+        headers.append(("Host", self.request.host))
+        protocols = [value.strip() for value in request_headers.get("Sec-WebSocket-Protocol", "").split(",")
+                     if value.strip()]
+        target = upstream.with_scheme("wss" if upstream.scheme == "https" else "ws")
+        socket = await asyncio.wait_for(
+            session.ws_connect(target, headers=headers, protocols=protocols, ssl=False,
+                               max_msg_size=self.max_message_size),
+            timeout=15,
+        )
+        self._upstream_socket = socket
+        try:
+            await super().get(srv_id, rest)
+        finally:
+            if self._socket_reader is not None:
+                self._socket_reader.cancel()
+                await _wait_for_task_exit(self._socket_reader)
+            code = self.close_code or 1000
+            await socket.close(code=1001 if code in (1005, 1006, 1015) else code,
+                               message=(self.close_reason or "").encode())
+            self._upstream_socket = None
+
+    def select_subprotocol(self, subprotocols):
+        return self._upstream_socket.protocol
+
+    def open(self, srv_id, rest):
+        self._socket_reader = asyncio.create_task(self._read_websocket(self._upstream_socket))
+
+    async def _read_websocket(self, socket):
+        try:
+            while True:
+                message = await socket.receive()
+                if message.type in (aiohttp.WSMsgType.TEXT, aiohttp.WSMsgType.BINARY):
+                    await self.write_message(message.data, binary=message.type == aiohttp.WSMsgType.BINARY)
+                elif message.type == aiohttp.WSMsgType.CLOSE:
+                    self.close(message.data or 1000, message.extra)
+                    return
+                else:
+                    self.close(1011, "Upstream connection closed")
+                    return
+        except tornado.websocket.WebSocketClosedError:
+            pass
+        except (aiohttp.ClientError, OSError):
+            self.close(1011, "Upstream connection closed")
+
+    async def on_message(self, message):
+        try:
+            if isinstance(message, bytes):
+                await self._upstream_socket.send_bytes(message)
+            else:
+                await self._upstream_socket.send_str(message)
+        except (aiohttp.ClientError, OSError):
+            self.close(1011, "Upstream connection closed")
+
+    def on_close(self):
+        self._downstream_closed = True
+        if self._proxy_task is not None and self._socket_reader is None:
+            self._auto_finish = False
+            self._proxy_task.cancel()
 
     async def get(self, srv_id, rest):
         await self._proxy("GET")
@@ -733,7 +879,8 @@ class Worker(Workerable):
         handlers.extend([
             (r"/", HomePageHandler),
             (r"/static/(.*)", ResourceHandler, {"path": static_dir}),
-            (r"/ping", PingPongHandler)
+            (r"/ping", PingPongHandler),
+            (r"/children/([^/]+)(?:/(.*))?", ProxyHandler),
         ])
         # start http server
         app = tornado.web.Application(
