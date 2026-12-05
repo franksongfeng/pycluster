@@ -180,7 +180,7 @@ class UploadPackageTests(AsyncTestCase):
                 mock.patch.dict(os.environ):
             await xs.UiHandler.path_map["/start_service"](srv)
 
-        srv.getValues.assert_awaited_once_with(agg="Config")
+        srv.getValues.assert_awaited_once_with(agg="Children")
         load_class.assert_called_once_with("demo")
         self.assertEqual(srv._start_child.await_args.args[1]["plugin"], "demo")
         self.assertTrue(os.path.isfile(os.path.join(self.tmp, "demo", "__init__.py")))

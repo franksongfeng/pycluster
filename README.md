@@ -14,7 +14,7 @@ PyCluster provides the following key features:
 - **🔒 Security Enhancement**: Native support for SSL/TLS certificates to ensure secure communication.
 - **🗄️ Database Support**: The storage module supports SQLite and PostgreSQL through Tortoise ORM. The deployment backup script copies the SQLite cluster database and plugin files to the host.
 
-Each service instance has its own store table. `Store.getValues()` reads ungrouped records by default. The child service list uses `getValues(agg="Config")`. Use `addValue()` to create a record and `updateValue()` to update an existing record. See the [Store reference](pycluster/docs/TD.md#store) for grouping and return values.
+Each service instance has its own store table. `Store.getValues()` reads ungrouped records by default. The child service list uses `getValues(agg="Children")`. Use `addValue()` to create a record and `updateValue()` to update an existing record. See the [Store reference](pycluster/docs/TD.md#store) for grouping and return values.
 
 ## Use Cases
 

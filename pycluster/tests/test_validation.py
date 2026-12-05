@@ -218,7 +218,7 @@ class StartChildTests(AsyncTestCase):
         self.srv.getValue = mock.AsyncMock(return_value=legacy)
         result, open_mock = await self._start({"id": "legacy"})
         self.assertFalse(result)
-        self.srv.getValues.assert_awaited_once_with(agg="Config")
+        self.srv.getValues.assert_awaited_once_with(agg="Children")
         self.srv.getValue.assert_not_awaited()
         open_mock.assert_not_called()
 
@@ -241,7 +241,7 @@ class StartChildTests(AsyncTestCase):
         key, value, group = self.srv.addValue.await_args.args
         self.assertEqual(uuid.UUID(key).version, 4)
         self.assertEqual(value, data)
-        self.assertEqual(group, "Config")
+        self.assertEqual(group, "Children")
 
     @gen_test
     async def test_config_with_unknown_field_is_rejected(self):
@@ -289,7 +289,7 @@ class StartChildTests(AsyncTestCase):
         rt, open_mock = await self._start({"id": "child2"})
         self.assertEqual(rt, {"id": "child2", "pid": 321})
         open_mock.assert_called_once()
-        self.srv.getValues.assert_awaited_once_with(agg="Config")
+        self.srv.getValues.assert_awaited_once_with(agg="Children")
         self.srv.addValue.assert_not_called()
 
     @gen_test
@@ -397,13 +397,13 @@ class DeployChildValidationTests(AsyncTestCase):
         self.srv._install_plugin.assert_not_called()
 
     @gen_test
-    async def test_rejects_existing_id_in_config_group(self):
+    async def test_rejects_existing_id_in_children_group(self):
         config = _make_config(id="child", port=9001, parent="admin")
         self.srv.getValues.return_value = {str(uuid.uuid4()): config._asdict()}
         rt = await self.srv._deploy_child(
             None, b"x=1", "ok.py", {"id": "child", "port": "9000"})
         self.assertFalse(rt)
-        self.srv.getValues.assert_awaited_once_with(agg="Config")
+        self.srv.getValues.assert_awaited_once_with(agg="Children")
         self.srv._install_plugin.assert_not_awaited()
 
     @gen_test

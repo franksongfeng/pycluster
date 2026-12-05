@@ -86,7 +86,7 @@ class ChildReaperTests(AsyncTestCase):
         controller.start(time.monotonic() - xs.CHILD_REAP_INTERVAL)
         try:
             await gen.with_timeout(timedelta(seconds=1), polled.wait())
-            self.srv.getValues.assert_awaited_once_with(agg="Config")
+            self.srv.getValues.assert_awaited_once_with(agg="Children")
         finally:
             await controller.stop()
 

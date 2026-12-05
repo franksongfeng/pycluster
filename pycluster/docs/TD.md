@@ -99,7 +99,7 @@ flowchart TD
 | `updateValue(id, value)` | 更新已有记录的 `value` 并保留原 `agg`。更新成功返回 `True`，键不存在时返回 `False`。 |
 | `delValue(id)` | 按主键直接删除记录。删除成功返回 `True`，键不存在时返回 `False`。 |
 
-`Worker` 通过 `self._store` 引用 `Store` 模型类，并提供同名的异步实例方法。`Manager` 继承这个引用和这些方法。插件可调用 `await self.getValues(agg)` 或 `await self.addValue(id, value, agg=agg)` 指定分组，通过 `await self.getAggs()` 枚举分组，通过 `await self.checkId(id)` 检查主键是否存在。子服务配置使用随机 UUID 作为主键，分组为 `Config`，服务标识保存在 `value.id` 中。子服务列表和按服务标识查找均通过 `getValues(agg="Config")` 读取配置。
+`Worker` 通过 `self._store` 引用 `Store` 模型类，并提供同名的异步实例方法。`Manager` 继承这个引用和这些方法。插件可调用 `await self.getValues(agg)` 或 `await self.addValue(id, value, agg=agg)` 指定分组，通过 `await self.getAggs()` 枚举分组，通过 `await self.checkId(id)` 检查主键是否存在。子服务配置使用随机 UUID 作为主键，分组为 `Children`，服务标识保存在 `value.id` 中。子服务列表和按服务标识查找均通过 `getValues(agg="Children")` 读取配置。
 
 ### 启停管理
 

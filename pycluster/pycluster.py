@@ -1105,7 +1105,7 @@ class Worker(Workerable):
         return await self._store.delValue(id)
 
     async def _get_child_records(self):
-        values = await self.getValues(agg="Config")
+        values = await self.getValues(agg="Children")
         return {value["id"]: (key, value) for key, value in values.items()
                 if is_config_data(value) and is_valid_service_id(value["id"])}
 
@@ -1244,7 +1244,7 @@ class Manager(Worker): # NOQA
             key, _ = await self._get_child_record(value["id"])
             if key is None:
                 key = str(uuid.uuid4())
-                if await self.addValue(key, value, "Config"):
+                if await self.addValue(key, value, "Children"):
                     return key
             return None
 
