@@ -162,6 +162,7 @@ class UploadPackageTests(AsyncTestCase):
     async def test_start_page_installs_renamed_zip_under_its_package_name(self):
         srv = _administrator()
         srv.checkId = mock.AsyncMock(return_value=False)
+        srv.getValues = mock.AsyncMock(return_value={})
         srv._start_child = mock.AsyncMock(return_value=True)
         srv._test_child = mock.AsyncMock(return_value=True)
         form = {

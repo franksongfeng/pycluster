@@ -489,7 +489,7 @@ class ProxyHandler(tornado.web.RequestHandler):
         gInstance.iLog(f"ProxyHandler._proxy BEG {method} {self.path_args} use_caddy={gInstance.use_caddy()}")
         srv_id = self.path_args[0]
         rest = self.path_args[1] or ""
-        value = await gInstance.getValue(srv_id)
+        _, value = await gInstance._get_child_record(srv_id)
         if not is_config_data(value):
             self.set_status(404)
             self.write("Not Found Config of {srv_id}")
@@ -1104,6 +1104,18 @@ class Worker(Workerable):
     async def delValue(self, id: str) -> bool:
         return await self._store.delValue(id)
 
+    async def _get_child_records(self):
+        values = await self.getValues(agg="Config")
+        return {value["id"]: (key, value) for key, value in values.items()
+                if is_config_data(value) and is_valid_service_id(value["id"])}
+
+    async def _get_child_record(self, child_id):
+        value = await self.getValue(child_id)
+        if is_config_data(value) and value["id"] == child_id:
+            return child_id, value
+        records = await self._get_child_records()
+        return records.get(child_id, (None, None))
+
 
     # 所有子类共享单例
     @classmethod
@@ -1230,6 +1242,15 @@ class Worker(Workerable):
 
 class Manager(Worker): # NOQA
 
+    async def _register_child_config(self, value):
+        async with self._child_registration_lock:
+            key, _ = await self._get_child_record(value["id"])
+            if key is None:
+                key = str(uuid.uuid4())
+                if await self.addValue(key, value, "Config"):
+                    return key
+            return None
+
     async def _probe_child(self, child_id, value):
         """探测子服务是否可用：/get_info 短超时成功即视为存活。"""
         port = value.get("port")
@@ -1256,11 +1277,9 @@ class Manager(Worker): # NOQA
             return
         self._reaping = True
         try:
-            values = await self.getValues()
+            records = await self._get_child_records()
             seen = set()
-            for child_id, value in values.items():
-                if not is_config_data(value):
-                    continue
+            for child_id, (key, value) in records.items():
                 if value.get("parent") != self._config.id:
                     continue
                 if child_id == self._config.id:
@@ -1276,7 +1295,7 @@ class Manager(Worker): # NOQA
                 self.wLog("child {} is unreachable ({}/{})".format(
                     child_id, failures, CHILD_DEAD_THRESHOLD))
                 if failures >= CHILD_DEAD_THRESHOLD:
-                    await self._remove_dead_child(child_id)
+                    await self._remove_dead_child(child_id, key)
 
             # 已经从状态表中消失的子服务，清理其失败计数
             for child_id in list(self._child_failures):
@@ -1288,7 +1307,7 @@ class Manager(Worker): # NOQA
         finally:
             self._reaping = False
 
-    async def _remove_dead_child(self, child_id):
+    async def _remove_dead_child(self, child_id, key):
         """清理失效子服务：删除残留 unit 和状态表记录（保留插件文件）。"""
         self.wLog("removing dead child {}".format(child_id))
         try:
@@ -1299,7 +1318,7 @@ class Manager(Worker): # NOQA
             self.eLog("close_service({}) failed: {}: {}".format(
                 child_id, type(e).__name__, e))
             return
-        if await self.delValue(child_id):
+        if await self.delValue(key):
             self._child_failures.pop(child_id, None)
             self.wLog("dead child {} removed from state".format(child_id))
         else:
@@ -1307,9 +1326,9 @@ class Manager(Worker): # NOQA
 
     @ApiHandler.route("/get_children")
     async def _get_children(self, headers: dict, data: dict):
-        values = await self.getValues()
-        ids = [k for k, v in values.items()
-               if is_config_data(v) and v.get("parent") == self._config.id]
+        records = await self._get_child_records()
+        ids = [child_id for child_id, (_, value) in records.items()
+               if value.get("parent") == self._config.id]
         self.iLog("{}::_get_children END {}".format(self.__class__.__name__, ids))
         return ids
 
@@ -1326,11 +1345,10 @@ class Manager(Worker): # NOQA
             return False
 
         if child_id == self._config.id:
-            # getValue 对本服务 id 返回 self._config 的 JSON，若放行会重启自身
             self.eLog(f"Failed to start child, id equals self: {child_id}")
             return False
 
-        value = await self.getValue(child_id)
+        _, value = await self._get_child_record(child_id)
         if is_config_data(value):
             child_config = value_to_config(value)
         elif all(name in data for name in Config._fields):
@@ -1377,9 +1395,10 @@ class Manager(Worker): # NOQA
         # 避免 /start_child {"id": ...} 这类部分请求把拼出来的配置写进库。
         if not is_config_data(value) and all(name in data for name in Config._fields):
             expected = config_to_dict(child_config)
-            if not await self.addValue(child_id, expected):
+            if not await self._register_child_config(expected):
                 # 并发请求可能已登记同一配置，回读确认后才能报告成功。
-                if await self.getValue(child_id) != expected:
+                _, registered = await self._get_child_record(child_id)
+                if registered != expected:
                     self.eLog(f"child {child_id} is running but its registration could not be confirmed")
                     return False
 
@@ -1426,7 +1445,7 @@ class Manager(Worker): # NOQA
             self.eLog("Failed to upgrade child, id equals self")
             return False
 
-        value = await self.getValue(child_id)
+        _, value = await self._get_child_record(child_id)
         if not is_config_data(value):
             self.eLog(f"Failed to upgrade child, no config for {child_id}")
             return False
@@ -1521,7 +1540,7 @@ class Manager(Worker): # NOQA
             self.eLog(f"Failed to stop child, id equals self: {child_id}")
             return False
 
-        value = await self.getValue(child_id)
+        key, value = await self._get_child_record(child_id)
 
         if is_config_data(value):
             # close sub systemd service
@@ -1549,7 +1568,7 @@ class Manager(Worker): # NOQA
 
         # close systemed service
         if close_service(child_id):
-            if await self.delValue(child_id):
+            if key is None or await self.delValue(key):
                 self.iLog(f"successfully rm value {child_id}")
             else:
                 self.eLog(f"failed to rm value {child_id}!")
@@ -1617,9 +1636,12 @@ class Manager(Worker): # NOQA
             self.eLog("Error: duplicated id {}".format(child_id))
             return False
 
-        values = await self.getValues()
-        for value in values.values():
-            if is_config_data(value) and value.get("port") == child_port:
+        records = await self._get_child_records()
+        if child_id in records:
+            self.eLog("Error: duplicated id {}".format(child_id))
+            return False
+        for _, value in records.values():
+            if value.get("port") == child_port:
                 self.eLog("Error: duplicated port {}".format(child_port))
                 return False
 
@@ -1641,7 +1663,8 @@ class Manager(Worker): # NOQA
             port=child_port
         )
 
-        if not await self.addValue(child_config.id, config_to_dict(child_config)):
+        key = await self._register_child_config(config_to_dict(child_config))
+        if key is None:
             self.eLog("Error: failed to add value {}".format(child_id))
             return False
 
@@ -1655,7 +1678,7 @@ class Manager(Worker): # NOQA
             # 无论 _start_child 返回 False 还是抛异常，都清掉刚写入的配置，
             # 避免状态表里留下没有对应服务的记录。
             if not (rt and isinstance(rt, dict)):
-                if await self.delValue(child_id):
+                if await self.delValue(key):
                     self.iLog("deploy_child: cleaned value {}".format(child_id))
                 else:
                     self.eLog("deploy_child: failed to clean value {}".format(child_id))
@@ -1922,6 +1945,7 @@ class Manager(Worker): # NOQA
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        self._child_registration_lock = tornado.locks.Lock()
         self._child_failures = {}
         self._reaping = False
 

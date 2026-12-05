@@ -1,6 +1,6 @@
 # 从阿里云镜像仓库部署 PyCluster 集群
 
-本文从阿里云 `lepli/pycluster` 拉取应用镜像，并标记为本地 `pycluster:latest`。如果要自行构建应用镜像，参见 [源码部署指南](SOURCE_DEPLOY.md)。
+本文从阿里云 `lepli/pycluster` 拉取应用镜像，并标记为本地 `pycluster:latest`。如果要自行构建应用镜像，参见 [源码部署指南](SRC_DEPLOY.md)。
 
 本指南适用于 Linux 服务器上的首次部署。示例集群名为 `default`，administrator 管理入口为服务器上的 `http://127.0.0.1:8000/`。除本地电脑的 SSH 命令外，其余命令按顺序在同一个服务器 Bash 会话中执行。
 

@@ -637,9 +637,8 @@ class TieredModel(IdentifiedModel):
 # 一行一个键：id 就是键（主键由 IdentifiedModel 提供）。
 # 表名在服务启动时由 set_store_table() 设为 t_<服务标识>，
 # 因此每个服务实例在共用的 <cluster>.db 里都有自己的一张状态表。
-# value 有两种含义，按数据形状识别，不使用任何保留键：
-#   1) 服务配置行：对于 Administrator 服务，value 是子服务的配置数据，id 为子服务标识；由 Administrator 服务创建子服务时写入
-#   2) 普通状态行：对于其他服务，value 是任意 JSON 状态，id 就是状态键；由服务自己读写
+# 子服务配置使用 UUID 主键和 Config 分组，服务标识保存在 value 中。
+# 旧配置仍可按服务标识读取。普通状态行的 id 是插件自己的状态键。
 class Store(models.Model, metaclass=IdentifiedModel):
     agg = fields.CharField(max_length=36, null=True)
     value = fields.JSONField(null=True)                 # 状态值

@@ -77,7 +77,7 @@ class ChildReaperTests(AsyncTestCase):
 
         polled = Event()
 
-        async def get_values():
+        async def get_values(agg=None):
             polled.set()
             return {}
 
@@ -86,13 +86,14 @@ class ChildReaperTests(AsyncTestCase):
         controller.start(time.monotonic() - xs.CHILD_REAP_INTERVAL)
         try:
             await gen.with_timeout(timedelta(seconds=1), polled.wait())
-            self.srv.getValues.assert_awaited_once()
+            self.srv.getValues.assert_awaited_once_with(agg="Config")
         finally:
             await controller.stop()
 
     @gen_test
     async def test_dead_child_removed_after_threshold(self):
-        self.srv.getValues.return_value = {"child1": self._child()}
+        key = "181de0ed-ba8d-4a28-a964-7567d3f6693f"
+        self.srv.getValues.side_effect = lambda agg=None: {key: self._child()} if agg else {}
         self.srv.postJson.side_effect = Exception("down")
         with mock.patch.object(xs, "close_service", return_value=True) as close:
             for _ in range(xs.CHILD_DEAD_THRESHOLD - 1):
@@ -100,7 +101,7 @@ class ChildReaperTests(AsyncTestCase):
             self.srv.delValue.assert_not_awaited()
 
             await self.srv._reap_dead_children()
-            self.srv.delValue.assert_awaited_once_with("child1")
+            self.srv.delValue.assert_awaited_once_with(key)
             close.assert_called_once_with("child1")
 
     @gen_test

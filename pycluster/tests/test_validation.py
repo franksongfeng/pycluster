@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import uuid
 import zipfile
 from unittest import mock
 
@@ -170,6 +171,9 @@ def _bare_server(config=None):
     srv = object.__new__(xs.Manager)
     srv._config = config or _make_config()
     srv._logger = _NullLogger()
+    srv._child_registration_lock = xs.tornado.locks.Lock()
+    srv.getValue = mock.AsyncMock(return_value=None)
+    srv.getValues = mock.AsyncMock(return_value={})
     return srv
 
 
@@ -226,6 +230,10 @@ class StartChildTests(AsyncTestCase):
         open_mock.assert_called_once()
         self.assertEqual(open_mock.call_args[0][0].id, "child1")
         self.srv.addValue.assert_awaited_once()
+        key, value, group = self.srv.addValue.await_args.args
+        self.assertEqual(uuid.UUID(key).version, 4)
+        self.assertEqual(value, data)
+        self.assertEqual(group, "Config")
 
     @gen_test
     async def test_event_loop_runs_while_opening_service(self):
@@ -249,7 +257,7 @@ class StartChildTests(AsyncTestCase):
         for registered in (None, dict(data, port=8102), data):
             with self.subTest(registered=registered):
                 result, _ = await self._start(
-                    data, add_ok=False, lookup_results=[None, registered])
+                    data, add_ok=False, lookup_results=[None, None, registered])
                 if registered == data:
                     self.assertEqual(result, {"id": "child1", "pid": 321})
                 else:
@@ -259,9 +267,11 @@ class StartChildTests(AsyncTestCase):
     @gen_test
     async def test_stored_config_can_be_started_by_id_only(self):
         stored = _make_config(id="child2", port=8102, parent="admin")._asdict()
-        rt, open_mock = await self._start({"id": "child2"}, stored=stored)
+        self.srv.getValues.return_value = {str(uuid.uuid4()): stored}
+        rt, open_mock = await self._start({"id": "child2"})
         self.assertEqual(rt, {"id": "child2", "pid": 321})
         open_mock.assert_called_once()
+        self.srv.getValues.assert_awaited_once_with(agg="Config")
         self.srv.addValue.assert_not_called()
 
     @gen_test
@@ -388,7 +398,7 @@ class DeployChildValidationTests(AsyncTestCase):
         rt = await self.srv._deploy_child(
             None, b"x=1", "ok.py", {"id": "child", "port": "9000"})
         self.assertFalse(rt)
-        self.srv.delValue.assert_awaited_once_with("child")
+        self.srv.delValue.assert_awaited_once_with(self.srv.addValue.await_args.args[0])
 
     @gen_test
     async def test_dependency_failure_prevents_registration_and_start(self):
@@ -408,7 +418,7 @@ class DeployChildValidationTests(AsyncTestCase):
         rt = await self.srv._deploy_child(
             None, b"x=1", "ok.py", {"id": "child", "port": "9000"})
         self.assertFalse(rt)
-        self.srv.delValue.assert_awaited_once_with("child")
+        self.srv.delValue.assert_awaited_once_with(self.srv.addValue.await_args.args[0])
 
     @gen_test
     async def test_no_cleanup_on_success(self):
@@ -442,6 +452,7 @@ class PluginOpsTests(AsyncTestCase):
 
     @gen_test
     async def test_clean_rejects_root_names(self):
+        os.makedirs(os.path.join(self.plugins, "administrator"))
         for bad in (".", "..", ".administrator", "a/b"):
             rt = await self.srv._clean_plugin(None, {"plugin": bad})
             self.assertFalse(rt, bad)
