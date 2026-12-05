@@ -1110,9 +1110,6 @@ class Worker(Workerable):
                 if is_config_data(value) and is_valid_service_id(value["id"])}
 
     async def _get_child_record(self, child_id):
-        value = await self.getValue(child_id)
-        if is_config_data(value) and value["id"] == child_id:
-            return child_id, value
         records = await self._get_child_records()
         return records.get(child_id, (None, None))
 
@@ -1348,19 +1345,14 @@ class Manager(Worker): # NOQA
             self.eLog(f"Failed to start child, id equals self: {child_id}")
             return False
 
-        _, value = await self._get_child_record(child_id)
-        if is_config_data(value):
+        key, value = await self._get_child_record(child_id)
+        if key is not None:
             child_config = value_to_config(value)
-        elif all(name in data for name in Config._fields):
-            # /start_child 只有 {"id": ...} 时，该 id 必须已在状态表里登记；
-            # 只有带完整 Config 字段的请求（/start_service、/deploy_child）才允许新建，
-            # 否则会用父服务的端口/插件拼出一个假服务写进 systemd。
-            # 旧版本客户端可能仍带已删除的字段（如 libs），这里只取当前字段。
-            fields = {k: v for k, v in data.items() if k in Config._fields}
-            child_config = self._config._replace(**fields)._replace(parent=self._config.id)
+        elif data.keys() == set(Config._fields):
+            child_config = Config(**dict(data, parent=self._config.id))
         else:
             self.eLog(
-                "Failed to start child, no stored config for {} and data is incomplete"
+                "Failed to start child, no stored config for {} and fields do not match Config"
                 .format(child_id))
             return False
 
@@ -1391,9 +1383,7 @@ class Manager(Worker): # NOQA
         self.iLog(f"child {child_addr} is ready")
 
         # 子服务不再自己写库，由父服务（一般是 administrator）在启动成功后登记。
-        # 只登记带了完整 Config 字段的请求（如 /start_service、/deploy_child），
-        # 避免 /start_child {"id": ...} 这类部分请求把拼出来的配置写进库。
-        if not is_config_data(value) and all(name in data for name in Config._fields):
+        if key is None:
             expected = config_to_dict(child_config)
             if not await self._register_child_config(expected):
                 # 并发请求可能已登记同一配置，回读确认后才能报告成功。
@@ -1630,10 +1620,6 @@ class Manager(Worker): # NOQA
             return False
         if child_port == self._config.port:
             self.eLog("Error: duplicated port {}".format(child_port))
-            return False
-
-        if await self.checkId(child_id):
-            self.eLog("Error: duplicated id {}".format(child_id))
             return False
 
         records = await self._get_child_records()

@@ -330,8 +330,7 @@ class Administrator(Manager): # NOQA
         srvseverity = data["severity"] or "info"
         additional_raw = data.get("additional") or ""
 
-        if srvname and (await self.checkId(srvname)
-                        or srvname in await self._get_child_records()):
+        if srvname and srvname in await self._get_child_records():
             put_error('Repeated service id {}!'.format(srvname))
             return
 

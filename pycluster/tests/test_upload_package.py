@@ -161,7 +161,6 @@ class UploadPackageTests(AsyncTestCase):
     @gen_test
     async def test_start_page_installs_renamed_zip_under_its_package_name(self):
         srv = _administrator()
-        srv.checkId = mock.AsyncMock(return_value=False)
         srv.getValues = mock.AsyncMock(return_value={})
         srv._start_child = mock.AsyncMock(return_value=True)
         srv._test_child = mock.AsyncMock(return_value=True)
@@ -181,7 +180,7 @@ class UploadPackageTests(AsyncTestCase):
                 mock.patch.dict(os.environ):
             await xs.UiHandler.path_map["/start_service"](srv)
 
-        srv.checkId.assert_awaited_once_with("child")
+        srv.getValues.assert_awaited_once_with(agg="Config")
         load_class.assert_called_once_with("demo")
         self.assertEqual(srv._start_child.await_args.args[1]["plugin"], "demo")
         self.assertTrue(os.path.isfile(os.path.join(self.tmp, "demo", "__init__.py")))
@@ -192,7 +191,6 @@ class UploadPackageTests(AsyncTestCase):
         srv = _administrator()
         child = srv._config._replace(id="child", parent="admin", plugin="demo", port=8001)
         srv.getValues = mock.AsyncMock(return_value={"child": child._asdict()})
-        srv.getValue = mock.AsyncMock(return_value=child._asdict())
         srv.postJson = mock.AsyncMock(return_value={"class": "Demo"})
         srv._upgrade_child = mock.AsyncMock(return_value={"pid": 123})
         uploaded = b'# /// script\n# dependencies = ["pysmb"]\n# ///\nclass Demo: pass\n'
