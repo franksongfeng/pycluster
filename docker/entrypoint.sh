@@ -1,5 +1,5 @@
 #!/bin/bash
-# pycluster administrator cluster container entrypoint.
+# PyCluster administrator cluster container entrypoint.
 #
 # 一个容器 = 一个 administrator 服务集群。本脚本：
 #   1. 安装可选的 PYCLUSTER_LIBS；

@@ -27,7 +27,7 @@ https://example.com {
     #     reverse_proxy 127.0.0.1:<port>
     # }
 
-    # 2.3 pycluster 注册的 /<cluster>/<id>/* 路由会自动补齐尾斜杠
+    # 2.3 PyCluster 注册的 /<cluster>/<id>/* 路由会自动补齐尾斜杠
 
 
     # 3. 兜底处理

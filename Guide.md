@@ -1,12 +1,12 @@
-# pycluster 指南
+# PyCluster 指南
 
-**pycluster** 是一个轻量级的 Python Web 管理平台，旨在帮助开发者快速构建小型但功能完整的异步 Web 服务。它将 **Tornado** 的高性能异步能力与 **PyWebIO** 的快速 UI 组件相结合，显著简化了现代 Web 应用的开发流程，尤其适合熟悉 Python 并希望避免前后端分离复杂性的开发者。
+**PyCluster** 是一个轻量级的 Python Web 管理平台，旨在帮助开发者快速构建小型但功能完整的异步 Web 服务。它将 **Tornado** 的高性能异步能力与 **PyWebIO** 的快速 UI 组件相结合，显著简化了现代 Web 应用的开发流程，尤其适合熟悉 Python 并希望避免前后端分离复杂性的开发者。
 
 ------
 
 ## 一、核心功能
 
-pycluster 提供了以下关键特性：
+PyCluster 提供了以下关键特性：
 
 - **🐍 全 Python 技术栈**：前端和后端均使用纯 Python 开发，无需切换语言或框架。
 - **📦 类即服务（Class as a Service, CaaS）**：每个服务都被封装为一个独立的类，便于复用和管理。
@@ -19,7 +19,7 @@ pycluster 提供了以下关键特性：
 
 ## 二、用途与适用场景
 
-pycluster 适合以下场景：
+PyCluster 适合以下场景：
 
 - **快速原型开发**：需要快速搭建一个带有 UI 的异步 Web 服务，验证想法。
 - **小型管理平台**：构建轻量级的后台管理工具或内部服务。
@@ -30,7 +30,7 @@ pycluster 适合以下场景：
 
 ## 三、结构
 
-pycluster 的项目结构清晰，采用模块化设计：
+PyCluster 的项目结构清晰，采用模块化设计：
 
 - **核心模块**（`pycluster.py`、`service.py`、`store.py`、`constants.py`）位于主包根目录。
 - **插件系统**（`plugins/`）支持 从`Manager`自定义派生插件类。`administrator`等插件可独立包含测试和静态资源。

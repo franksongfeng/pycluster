@@ -66,7 +66,7 @@ https://example.com/default/admin/
 
 `deploy/caddy-sites/@example.com.caddy` 默认使用 `tls internal`（Caddy 内部 CA），浏览器需要信任该 CA。生产环境可配置 `tls <cert> <key>`，或交给 Caddy 自动申请证书。
 
-pycluster 容器的构建与启动参数如下。
+PyCluster 容器的构建与启动参数如下。
 
 ```bash
 ./deploy/build.sh
@@ -93,7 +93,7 @@ docker run -d --name pycluster-default-admin \
     pycluster:latest
 ```
 
-上面只列出 pycluster 容器本身；Caddy 的启动、站点写入和动态路由恢复由 `deploy/cluster.sh` 完成。
+上面只列出 PyCluster 容器本身；Caddy 的启动、站点写入和动态路由恢复由 `deploy/cluster.sh` 完成。
 
 ### 选择 Ubuntu 版本
 
@@ -124,9 +124,9 @@ PYCLUSTER_MANAGE_CADDY=false \
 
 - 宿主机 Caddy 正在运行，Admin API 为 `127.0.0.1:2019`
 - 宿主机 Caddy 已有 `https://example.com` 站点
-- 宿主机上的旧 pycluster 服务已停止，8000 端口空闲
+- 宿主机上的旧 PyCluster 服务已停止，8000 端口空闲
 
-此时 pycluster 容器只负责业务进程，启动时会向宿主机 Caddy 注入 `/<cluster>/<id>/` 路由。重启或 reload 宿主机 Caddy 后，动态路由会丢失，需要重启相关容器恢复：
+此时 PyCluster 容器只负责业务进程，启动时会向宿主机 Caddy 注入 `/<cluster>/<id>/` 路由。重启或 reload 宿主机 Caddy 后，动态路由会丢失，需要重启相关容器恢复：
 
 ```bash
 systemctl reload caddy

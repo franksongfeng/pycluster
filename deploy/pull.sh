@@ -1,5 +1,5 @@
 #!/bin/bash
-# 从镜像仓库拉取 pycluster 镜像，默认重命名为本地部署用的镜像名。
+# 从镜像仓库拉取 PyCluster 镜像，默认重命名为本地部署用的镜像名。
 #
 # 用法:
 #   ./deploy/pull.sh <repo[:tag]>

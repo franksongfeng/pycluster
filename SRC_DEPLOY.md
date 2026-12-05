@@ -1,4 +1,4 @@
-# 从 Github 源码仓库部署 pycluster 集群
+# 从 Github 源码仓库部署 PyCluster 集群
 
 本文从 GitHub 获取源码，在服务器上构建 `pycluster:latest`。如果要直接拉取应用镜像，参见 [阿里云镜像部署指南](ACR_DEPLOY.md)。
 

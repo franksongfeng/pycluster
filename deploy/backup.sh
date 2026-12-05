@@ -1,5 +1,5 @@
 #!/bin/bash
-# 在线备份一个 pycluster 集群的 SQLite 数据库和插件目录。
+# 在线备份一个 PyCluster 集群的 SQLite 数据库和插件目录。
 #
 # 在容器内用 sqlite3 的 .backup 命令做一致性备份（自动合并 WAL），
 # 同时打包插件目录，然后把备份文件复制到宿主机。

@@ -1,11 +1,11 @@
-# pycluster Project
+# PyCluster Project
 
-**pycluster** is a lightweight Python web management platform designed to help developers rapidly build small yet fully-featured asynchronous web services. It combines [**Tornado**](https://www.tornadoweb.org/)'s high-performance asynchronous capabilities with [**PyWebIO**](https://pywebio.readthedocs.io)'s rapid UI components, significantly simplifying the development of modern web applications.
+**PyCluster** is a lightweight Python web management platform designed to help developers rapidly build small yet fully-featured asynchronous web services. It combines [**Tornado**](https://www.tornadoweb.org/)'s high-performance asynchronous capabilities with [**PyWebIO**](https://pywebio.readthedocs.io)'s rapid UI components, significantly simplifying the development of modern web applications.
 
 
 ## Key Features
 
-pycluster provides the following key features:
+PyCluster provides the following key features:
 
 - **🐍 Full Python Stack**: Both front-end and back-end are developed in pure Python, with no need to switch languages or frameworks.
 - **📦 Class as a Service (CaaS)**: Each service is encapsulated as an independent class, making it easy to organize, reuse, and manage.
@@ -18,7 +18,7 @@ Each service instance has its own store table. `Store.getValues()` reads ungroup
 
 ## Use Cases
 
-pycluster is suitable for the following scenarios:
+PyCluster is suitable for the following scenarios:
 
 - **Rapid Prototyping**: Quickly build an asynchronous web service with a UI to validate ideas.
 - **Small Management Platforms**: Build lightweight admin tools or internal services.
@@ -75,5 +75,5 @@ Container deployment is the only supported deployment model; pycluster ships no 
 
 ## Summary
 
-pycluster is a lightweight web management platform for Python developers. Through the combination of "Full Python Stack + Class as a Service + Asynchronous Programming", it lowers the barrier to building asynchronous web services. It is ideal for scenarios requiring rapid development, deployment, and management of small asynchronous web services, especially for developers familiar with Python who want to avoid the complexity of front-end/back-end separation.
+PyCluster is a lightweight web management platform for Python developers. Through the combination of "Full Python Stack + Class as a Service + Asynchronous Programming", it lowers the barrier to building asynchronous web services. It is ideal for scenarios requiring rapid development, deployment, and management of small asynchronous web services, especially for developers familiar with Python who want to avoid the complexity of front-end/back-end separation.
 

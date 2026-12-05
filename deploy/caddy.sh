@@ -1,7 +1,7 @@
 #!/bin/bash
 # 启动/确保共享 Caddy 容器（可选，不使用 Docker Compose）。
 #
-# 所有 pycluster 集群共享一个 Caddy：
+# 所有 PyCluster 集群共享一个 Caddy：
 #   - 监听宿主机 80/443；
 #   - 通过 Admin API（127.0.0.1:2019）接收动态路由；
 #   - 站点配置来自 deploy/caddy-sites/*.caddy。

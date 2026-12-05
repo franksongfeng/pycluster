@@ -1,5 +1,5 @@
 #!/bin/bash
-# 把本地 pycluster 镜像推送到指定镜像仓库。
+# 把本地 PyCluster 镜像推送到指定镜像仓库。
 #
 # 用法:
 #   ./deploy/push.sh <repo> [tag...]
@@ -37,7 +37,7 @@ usage() {
       ./deploy/push.sh <repo> --all-tags
       PYCLUSTER_REPO=<repo> PYCLUSTER_TAG=1.2.3 ./deploy/push.sh
 
-把本地 pycluster 镜像推送到指定镜像仓库。推送不会改动本地镜像名。
+把本地 PyCluster 镜像推送到指定镜像仓库。推送不会改动本地镜像名。
 
 参数:
   <repo>        仓库地址，形如 <registry>/<namespace>/<repo>

@@ -2,7 +2,7 @@
 # 在同一台服务器上部署一个 administrator 服务集群。
 #
 # 一个集群 = 一个容器 = 根 administrator + 它管理的全部服务。
-# 所有集群复用同一个 pycluster 镜像，不使用 Docker Compose。
+# 所有集群复用同一个 PyCluster 镜像，不使用 Docker Compose。
 #
 # 用法:
 #   ./deploy/cluster.sh <cluster> <host> <root-port>

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 构建所有集群共用的 pycluster 镜像。
+# 构建所有集群共用的 PyCluster 镜像。
 #
 # 用法:
 #   PYCLUSTER_IMAGE=pycluster:latest ./deploy/build.sh

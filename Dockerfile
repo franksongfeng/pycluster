@@ -1,4 +1,4 @@
-# pycluster administrator 集群镜像
+# PyCluster administrator 集群镜像
 # 各集群复用同一镜像。容器内由 systemd 管理根 administrator 和子服务。
 
 # 构建阶段和运行阶段共用基础系统与软件源配置。

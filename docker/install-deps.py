@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install pycluster runtime dependencies from pyproject.toml.
+"""Install PyCluster runtime dependencies from pyproject.toml.
 
 Used by the Docker builder stage. Only the ``[project]`` runtime dependencies
 are installed; optional packaging tools are not needed in the image.

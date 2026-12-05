@@ -1,4 +1,4 @@
-# 从阿里云镜像仓库部署 pycluster 集群
+# 从阿里云镜像仓库部署 PyCluster 集群
 
 本文从阿里云 `lepli/pycluster` 拉取应用镜像，并标记为本地 `pycluster:latest`。如果要自行构建应用镜像，参见 [源码部署指南](SOURCE_DEPLOY.md)。
 
