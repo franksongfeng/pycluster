@@ -926,7 +926,7 @@ class Worker(Workerable):
             (r"/", HomePageHandler),
             (r"/static/(.*)", ResourceHandler, {"path": static_dir}),
             (r"/ping", PingPongHandler),
-            (r"/children/([^/]+)(?:/(.*))?", ProxyHandler),
+            (r"/proxy/([^/]+)(?:/(.*))?", ProxyHandler),
         ])
         # start http server
         app = tornado.web.Application(

@@ -16,6 +16,8 @@ PyCluster provides the following key features:
 
 Each service instance has its own store table. `Store.getValues()` reads ungrouped records by default. The child service list uses `getValues(agg="Children")`. Use `addValue()` to create a record and `updateValue()` to update an existing record. See the [Store reference](pycluster/docs/TD.md#store) for grouping and return values.
 
+The parent service forwards HTTP, SSE, and WebSocket requests to registered children at `/proxy/<child-id>/<path>`. See [child service proxy examples](pycluster/docs/TD.md#子服务代理).
+
 ## Use Cases
 
 PyCluster is suitable for the following scenarios:
@@ -30,7 +32,7 @@ PyCluster is suitable for the following scenarios:
 
 The repository includes one generic Dockerfile for **administrator service clusters**. A cluster is one root administrator plus all services it manages, and runs in a single container. The image is built once and reused by every cluster; the domain/IP, ports and cluster id are passed as runtime environment variables. Docker Compose is not required.
 
-The image uses the Ubuntu 20.04 base system and Ubuntu's default Python 3.8.
+The default image uses Ubuntu 20.04 with Python 3.8. You can also build it with `UBUNTU_VERSION=24.04`.
 
 ```bash
 chmod +x deploy/*.sh

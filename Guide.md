@@ -57,6 +57,8 @@ PyCluster 的项目结构清晰，采用模块化设计：
 
 服务状态通过 `Store` 存取。`getValues()` 默认读取未分组的键值，子服务列表使用 `getValues(agg="Children")`。新增记录使用 `addValue()`，更新已有记录使用 `updateValue()`。分组、字段和返回值见 [Store 技术文档](pycluster/docs/TD.md#store)。
 
+父服务可通过 `/proxy/<子服务 ID>/<路径>` 转发普通 HTTP、SSE 和 WebSocket。直接访问和经 Caddy 访问的示例见 [子服务代理](pycluster/docs/TD.md#子服务代理)。
+
 ------
 
 ## 四、项目信息

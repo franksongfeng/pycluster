@@ -75,7 +75,18 @@ flowchart TD
 - 箭头表示上级启动和停止下级服务。业务插件通常位于叶节点。
 - 启用 Caddy 后，同一域名可容纳多个集群，路由 ID 为 `<cluster>-<id>`，服务入口为 `https://<host>/<cluster>/<id>/`。
 
-父服务通过 `/children/<服务 ID>/<路径>` 向已登记的子服务转发普通 HTTP、SSE 和 WebSocket。省略路径时转发到子服务的根路径。SSE 数据随上游输出转发，WebSocket 在握手后双向转发消息。父服务根据子服务的证书配置选择上游协议。
+### 子服务代理
+
+父服务通过 `/proxy/<子服务 ID>/<路径>` 向已登记的子服务转发普通 HTTP、SSE 和 WebSocket。子服务 ID 对应配置中的 `id` 字段。省略路径时转发到子服务的根路径，查询参数会一并转发。
+
+以下示例假设父服务的 ID 为 `admin`，集群为 `default`，子服务的 ID 为 `hello1`。
+
+| 访问方式 | 子服务的 `/get_info` 地址 |
+| --- | --- |
+| 直接访问父服务 | `http://127.0.0.1:8000/proxy/hello1/get_info` |
+| 经 Caddy 访问父服务 | `https://example.com/default/admin/proxy/hello1/get_info` |
+
+SSE 沿用对应的 HTTP 或 HTTPS 地址，WebSocket 使用 `ws://` 或 `wss://`。子服务需实现相应端点。父服务根据子服务自身的证书配置选择上游协议。
 
 ### Store
 

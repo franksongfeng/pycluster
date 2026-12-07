@@ -84,7 +84,7 @@ class ProxyTests(AsyncHTTPTestCase):
         self.events_disconnected = locks.Event()
         self.socket_closed = locks.Event()
         return Application([
-            (r"/children/([^/]+)(?:/(.*))?", ProxyHandler),
+            (r"/proxy/([^/]+)(?:/(.*))?", ProxyHandler),
             (r"/", Upstream),
             (r"/upstream", Upstream),
             (r"/redirect", Redirect),
@@ -111,40 +111,40 @@ class ProxyTests(AsyncHTTPTestCase):
     def test_empty_request_bodies(self):
         for method in ("POST", "PUT", "PATCH"):
             with self.subTest(method=method):
-                response = self.fetch("/children/child/upstream", method=method, body=b"")
+                response = self.fetch("/proxy/child/upstream", method=method, body=b"")
                 self.assertEqual(response.code, 200)
                 self.assertEqual(response.body, method.encode() + b":")
 
     def test_multiple_set_cookie_headers(self):
-        response = self.fetch("/children/child/upstream")
+        response = self.fetch("/proxy/child/upstream")
         self.assertEqual(response.code, 200)
         self.assertEqual(response.headers.get_list("Set-Cookie"), COOKIES)
 
     def test_proxy_uses_child_root_when_path_is_omitted(self):
-        for path in ("/children/child", "/children/child/"):
+        for path in ("/proxy/child", "/proxy/child/"):
             with self.subTest(path=path):
                 response = self.fetch(path)
                 self.assertEqual(response.code, 200)
                 self.assertEqual(response.headers.get_list("Set-Cookie"), COOKIES)
 
     def test_unregistered_child_returns_not_found(self):
-        response = self.fetch("/children/unknown/upstream", raise_error=False)
+        response = self.fetch("/proxy/unknown/upstream", raise_error=False)
         self.assertEqual(response.code, 404)
         self.assertIn(b"unknown", response.body)
 
     def test_tls_termination_keeps_upstream_on_http(self):
         self.child_config["ssl"] = True
-        response = self.fetch("/children/child/upstream", headers={"X-Forwarded-Proto": "https"})
+        response = self.fetch("/proxy/child/upstream", headers={"X-Forwarded-Proto": "https"})
         self.assertEqual(response.code, 200)
         self.assertEqual(response.headers["X-Seen-Proto"], "https")
 
     @gen_test
     async def test_sse_flushes_before_upstream_finishes(self):
-        await self._assert_sse_streams("/children/child/events")
+        await self._assert_sse_streams("/proxy/child/events")
 
     @gen_test
     async def test_close_delimited_sse_flushes_before_upstream_finishes(self):
-        await self._assert_sse_streams("/children/child/close-delimited-events")
+        await self._assert_sse_streams("/proxy/child/close-delimited-events")
 
     async def _assert_sse_streams(self, path):
         received = locks.Event()
@@ -174,7 +174,7 @@ class ProxyTests(AsyncHTTPTestCase):
         try:
             stream = await client.connect("127.0.0.1", self.get_http_port())
             try:
-                await stream.write(b"GET /children/child/events HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                await stream.write(b"GET /proxy/child/events HTTP/1.1\r\nHost: localhost\r\n\r\n")
                 await stream.read_until(b"data: first\n\n")
             finally:
                 stream.close()
@@ -185,7 +185,7 @@ class ProxyTests(AsyncHTTPTestCase):
 
     @gen_test
     async def test_websocket_relays_subprotocol_messages_and_close(self):
-        url = self.get_url("/children/child/socket")
+        url = self.get_url("/proxy/child/socket")
         request = HTTPRequest(url.replace("http:", "ws:", 1), headers={"Origin": self.get_url("")})
         connection = await websocket_connect(request, subprotocols=["echo"])
         try:
@@ -202,14 +202,14 @@ class ProxyTests(AsyncHTTPTestCase):
 
     @gen_test
     async def test_websocket_client_disconnect_closes_upstream(self):
-        url = self.get_url("/children/child/socket").replace("http:", "ws:", 1)
+        url = self.get_url("/proxy/child/socket").replace("http:", "ws:", 1)
         connection = await websocket_connect(url)
         connection.close()
         await gen.with_timeout(self.io_loop.time() + 2, self.socket_closed.wait())
 
     @gen_test
     async def test_http_passes_redirect_and_websocket_does_not_follow_it(self):
-        url = self.get_url("/children/child/redirect")
+        url = self.get_url("/proxy/child/redirect")
         response = await self.http_client.fetch(url, follow_redirects=False, raise_error=False)
         self.assertEqual((response.code, response.headers["Location"]), (302, "/socket"))
         with self.assertRaises(HTTPClientError) as error:

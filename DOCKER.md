@@ -352,7 +352,7 @@ sudo systemctl restart docker
 
 `cluster.sh` 为新域名创建站点并运行 `sync-caddy.sh`。向已运行的站点添加第二个集群时，脚本复用该站点，由新集群注册自己的动态路由。用 `remove.sh` 移除集群时，其他集群仍使用的站点会保留。
 
-从旧版本升级时，备份并保留原数据卷和插件卷。使用新的 URL 和 systemd 单元名，并按原逻辑 ID 调用 `/start_child` 来恢复重建容器中的已登记子服务。Caddy reload 会丢弃动态路由，所以新增或修改站点时已有集群需要重新注册。
+从旧版本升级时，备份并保留原数据卷和插件卷。重建容器后，可对已登记在 `Children` 分组中的子服务，按原服务 ID 调用 `/start_child` 恢复运行。Caddy reload 会丢弃动态路由，所以新增或修改站点时已有集群需要重新注册。
 
 旧集群名若含大写字母、连字符或点号，请先用原部署版本的脚本备份，再以合法的新名字部署。恢复 SQLite 备份时使用新集群名作为数据库文件名。
 
@@ -369,6 +369,8 @@ PYCLUSTER_SSL=false ./deploy/cluster.sh default example.com 8000
 ```
 http://example.com:8000/
 ```
+
+要经父服务访问子服务，在父服务地址后加上 `/proxy/<子服务 ID>/<路径>`。启用 Caddy 时，保留父服务的 `/<集群名>/<父服务 ID>` 前缀。参见 [子服务代理示例](pycluster/docs/TD.md#子服务代理)。
 
 适合内网、端口映射或前面已有负载均衡/反向代理的场景。切换为 `false` 前，可先用 `./deploy/remove.sh <cluster>` 移除旧容器及其站点关联，原数据卷和插件卷可用于重新部署。
 
