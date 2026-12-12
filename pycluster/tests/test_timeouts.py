@@ -9,8 +9,6 @@
     python -m unittest discover -s pycluster/tests -t . -v
 """
 
-import os
-import tempfile
 import unittest
 from unittest import mock
 
@@ -76,27 +74,6 @@ class PostAsyncTimeoutTests(AsyncTestCase):
                 xs.tornado.httpclient, "AsyncHTTPClient", return_value=client):
             await xs.postAsync("http://127.0.0.1:8000/x", {}, b"{}", timeout=42)
         self.assertEqual(client.fetch.call_args.kwargs.get("request_timeout"), 42)
-
-    @gen_test
-    async def test_post_async_file_passes_request_timeout(self):
-        fd, path = tempfile.mkstemp(suffix=".py")
-        os.close(fd)
-        try:
-            with open(path, "w", newline="\n") as f:
-                f.write("print(1)\n")
-            client = mock.Mock()
-            client.fetch = mock.AsyncMock(
-                return_value=_json_response(b'{"ok": true}'))
-            with mock.patch.object(
-                    xs.tornado.httpclient, "AsyncHTTPClient",
-                    return_value=client):
-                result = await xs.postAsyncFile("http://127.0.0.1:8000/upload", path)
-            self.assertEqual(result, {"ok": True})
-            kwargs = client.fetch.call_args.kwargs
-            self.assertEqual(
-                kwargs.get("request_timeout"), xs.HTTP_REQUEST_TIMEOUT)
-        finally:
-            os.unlink(path)
 
     @gen_test
     async def test_post_json_passes_explicit_timeout(self):

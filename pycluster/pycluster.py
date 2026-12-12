@@ -62,7 +62,7 @@ from pycluster.store import open_database, config_to_dict, value_to_config, is_c
 from pycluster.store import set_store_logger
 from pycluster.service import open_service, close_service, get_service_status, upgrade_service # NOQA
 from pycluster.proxy import _prefix, caddy_is_running, caddy_add_route, caddy_del_route  # NOQA
-from pycluster.misc import getSSLContext, zip_folder, make_multipart_request, make_multipart_form, make_docs, parse_reply, get_file_type, is_module_available, is_port_used, getWorkDir, get_similar_cls # NOQA
+from pycluster.misc import getSSLContext, zip_folder, make_multipart_request, parse_reply, get_file_type, is_module_available, is_port_used, getWorkDir, get_similar_cls # NOQA
 from pycluster.validation import ( # NOQA
     RESERVED_PLUGIN_NAMES, is_valid_plugin_name, is_valid_port,
     is_valid_service_id, plugin_realpath,
@@ -2173,68 +2173,6 @@ def _validate_cert_for(url: str) -> bool:
 def _preview(body, limit: int = 200) -> bytes:
     """安全截取响应体片段，用于日志。body 可能为 None。"""
     return body[:limit] if body else b""
-
-
-async def postAsyncFile(url: str, filepath: str, fileargs: dict = None,
-                        timeout: float = HTTP_REQUEST_TIMEOUT):
-    """POST 上传文件，返回解析后的 JSON 响应。
-
-    参数:
-      - url:      目标地址
-      - filepath: 待上传文件路径
-      - fileargs: 附加表单字段 {name: value}，value 会转为 str
-      - timeout:  整个请求的超时（秒），默认 HTTP_REQUEST_TIMEOUT，
-                  必须不小于子服务就绪等待（SERVICE_READY_TIMEOUT）
-
-    返回:
-      - dict  成功（HTTP 200）
-
-    失败时（文件不存在、非 200、网络异常、JSON 解析失败等）抛出 Exception。
-    """
-    fileargs = fileargs or {}
-    if not os.path.isfile(filepath):
-        raise Exception(f"postAsyncFile: file not found: {filepath}")
-
-    args = {k: [str(fileargs[k]).encode()] for k in fileargs}
-    docs = make_docs({"file": [filepath]})
-
-    boundary = tornado.escape.utf8(
-        "----PYCLUSTER" + uuid.uuid4().hex)
-    body = make_multipart_form(boundary, args, docs)
-    headers = {
-        "Content-Type": "multipart/form-data; boundary={}".format(
-            boundary.decode()),
-        # Content-Length 交给 Tornado 自动计算
-    }
-
-    # 使用 Tornado 全局单例（IOLoop 级别），复用连接池；
-    # 依赖 pycluster 全局单 IOLoop 假设。
-    client = tornado.httpclient.AsyncHTTPClient()
-    try:
-        res = await client.fetch(
-            url, method="POST", headers=headers, body=body,
-            validate_cert=_validate_cert_for(url),
-            raise_error=False,        # 显式关闭：让下方 if res.code 生效
-            request_timeout=timeout,
-        )
-    except CancelledError:
-        raise Exception(f"postAsyncFile {url}: CancelledError")
-    except Exception as e:
-        raise Exception(f"postAsyncFile {url}: "
-                     f"{type(e).__name__}: {e}")
-
-    if res.code != 200:
-        raise Exception(f"postAsyncFile {url}: HTTP {res.code}, "
-                       f"body={_preview(res.body)!r}")
-
-    rstr = res.body.decode("utf-8", errors="replace") if res.body else ""
-    if not rstr:
-        raise Exception(f"postAsyncFile {url}: empty response body")
-    try:
-        return json.loads(rstr)
-    except json.JSONDecodeError as e:
-        raise Exception(f"postAsyncFile {url}: invalid JSON: {e}; "
-                     f"body={_preview(res.body)!r}")
 
 
 async def postAsync(url, headers, body, timeout: float = HTTP_REQUEST_TIMEOUT):
