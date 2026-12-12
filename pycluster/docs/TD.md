@@ -32,11 +32,11 @@ classDiagram
 
     class Administrator {
         _
-        _start_service
-        _upgrade_service
-        _stop_service
+        _start
+        _upgrade
+        _stop
         _debug
-        _view_log
+        _trace
     }
 
     Workerable <|-- Worker
@@ -50,7 +50,7 @@ classDiagram
 - **Workerable** 定义应用或服务的基础接口。
 - **Worker** 实现 Web 请求调度。
 - **Manager** 提供子服务和插件管理 API。
-- **Administrator** 提供子服务管理界面，页面路由包括 `/`、`/start_service`、`/upgrade_service`、`/stop_service`、`/view_log` 和 `/debug`。
+- **Administrator** 提供子服务管理界面，页面路由包括 `/`、`/start`、`/upgrade`、`/stop`、`/trace` 和 `/debug`。
 
 ## 系统架构
 

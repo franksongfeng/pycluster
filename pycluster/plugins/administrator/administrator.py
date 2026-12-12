@@ -249,10 +249,10 @@ class Administrator(Manager): # NOQA
         put_html(tab_title.format("操作"))
         addr = self.getAddr()
         funcs = [
-            {"name": "启动服务", "url": "{}/start_service".format(addr)},
-            {"name": "更新服务", "url": "{}/upgrade_service".format(addr)},
-            {"name": "停止服务", "url": "{}/stop_service".format(addr)},
-            {"name": "查看日志", "url": "{}/view_log".format(addr)},
+            {"name": "启动服务", "url": "{}/start".format(addr)},
+            {"name": "更新服务", "url": "{}/upgrade".format(addr)},
+            {"name": "停止服务", "url": "{}/stop".format(addr)},
+            {"name": "查看日志", "url": "{}/trace".format(addr)},
             {"name": "调试接口", "url": "{}/debug".format(addr)},
         ]
         funcs_text = "\n".join(
@@ -261,10 +261,10 @@ class Administrator(Manager): # NOQA
         put_markdown(funcs_text)
 
 
-    @UiHandler.route("/start_service")
+    @UiHandler.route("/start")
     @config(theme="yeti")
-    async def _start_service(self):
-        self.iLog("{}::_start_service BEG".format(self.__class__.__name__))
+    async def _start(self):
+        self.iLog("{}::_start BEG".format(self.__class__.__name__))
         set_env(title="启动服务", output_animation=False)
         put_html(f'<style>{CSS}</style>')
         data = await input_group(
@@ -417,16 +417,16 @@ class Administrator(Manager): # NOQA
                                 put_info("Plugin {} was cleaned.".format(srvapp))
                 return
             put_success("Service {} started successfully on port {}.".format(srvname, srvport))
-            self.iLog("{}::_start_service END".format(self.__class__.__name__))
+            self.iLog("{}::_start END".format(self.__class__.__name__))
         else:
             put_error("Failed to start service {}.".format(srvname))
 
 
-    @UiHandler.route("/upgrade_service")
+    @UiHandler.route("/upgrade")
     @config(theme="yeti")
-    async def _upgrade_service(self):
+    async def _upgrade(self):
         """选择已登记的子服务并上传新插件源码，触发热更新。"""
-        self.iLog("{}::_upgrade_service BEG".format(self.__class__.__name__))
+        self.iLog("{}::_upgrade BEG".format(self.__class__.__name__))
         set_env(title="更新服务", output_animation=False)
         put_html(f'<style>{CSS}</style>')
 
@@ -538,11 +538,11 @@ class Administrator(Manager): # NOQA
 
         pid = res.get("pid") if isinstance(res, dict) else "-"
         put_success("服务 {} 更新成功，新进程 PID: {}。".format(srv_id, pid))
-        self.iLog("{}::_upgrade_service END".format(self.__class__.__name__))
+        self.iLog("{}::_upgrade END".format(self.__class__.__name__))
 
-    @UiHandler.route("/stop_service")
+    @UiHandler.route("/stop")
     @config(theme="yeti")
-    async def _stop_service(self):
+    async def _stop(self):
 
         records = await self._get_child_records()
         children = [child_id for child_id, (_, value) in records.items()
@@ -554,7 +554,7 @@ class Administrator(Manager): # NOQA
             with popup('选择已运行的服务'):
                 put_buttons(children, onclick=set_value_and_close_popup, outline=True)
 
-        self.iLog("{}::_stop_service BEG".format(self.__class__.__name__))
+        self.iLog("{}::_stop BEG".format(self.__class__.__name__))
         set_env(title="停止服务", output_animation=False)
         put_html(f'<style>{CSS}</style>')
         data = await input_group(
@@ -617,12 +617,12 @@ class Administrator(Manager): # NOQA
             return
 
         put_success("Service <{} :{}> is stopped.".format(srvname, srvpid))
-        self.iLog("{}::_stop_service END".format(self.__class__.__name__))
+        self.iLog("{}::_stop END".format(self.__class__.__name__))
 
 
-    @UiHandler.route("/view_log")
+    @UiHandler.route("/trace")
     @config(theme="yeti")
-    async def _view_log(self):
+    async def _trace(self):
         set_env(title="查看日志", output_animation=False)
         logfile = self.getLogFile()
         if not os.path.isfile(logfile):

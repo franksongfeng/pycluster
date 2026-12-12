@@ -178,7 +178,7 @@ class UploadPackageTests(AsyncTestCase):
                 mock.patch.object(admin.Tortoise, "init_models"), \
                 mock.patch.object(xs, "_plugin_class_available", return_value=demo_class), \
                 mock.patch.dict(os.environ):
-            await xs.UiHandler.path_map["/start_service"](srv)
+            await xs.UiHandler.path_map["/start"](srv)
 
         srv.getValues.assert_awaited_once_with(agg="Children")
         load_class.assert_called_once_with("demo")
@@ -203,7 +203,7 @@ class UploadPackageTests(AsyncTestCase):
                                  file_upload=mock.DEFAULT, input_group=mock.AsyncMock(return_value=form)) as ui, \
                 mock.patch.object(xs.subprocess, "run", side_effect=pip_error) as pip, \
                 mock.patch.object(xs, "_plugin_class_available", return_value=type("Demo", (), {})):
-            await xs.UiHandler.path_map["/upgrade_service"](srv)
+            await xs.UiHandler.path_map["/upgrade"](srv)
         self.assertEqual(pip.call_args.args[0], [
             xs.sys.executable, "-m", "pip", "install", "--no-input", "--", "pysmb"])
         return srv, ui
